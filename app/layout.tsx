@@ -1,37 +1,25 @@
+'use client'
+
 import "@/styles/globals.css";
-import { Metadata, Viewport } from "next";
 import { Link } from "@heroui/link";
 import clsx from "clsx";
+import { useState } from "react";
 
 import { Providers } from "./providers";
 
 import { siteConfig } from "@/config/site";
 import { fontSans } from "@/config/fonts";
 import { Navbar } from "@/components/navbar";
-
-export const metadata: Metadata = {
-  title: {
-    default: siteConfig.name,
-    template: `%s - ${siteConfig.name}`,
-  },
-  description: siteConfig.description,
-  icons: {
-    icon: "/favicon.ico",
-  },
-};
-
-export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "white" },
-    { media: "(prefers-color-scheme: dark)", color: "black" },
-  ],
-};
+import { FloatingButton } from "@/components/floating-button";
+import { PopupAssistant } from "@/components/popup-assistant";
 
 export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const [isAssistantOpen, setIsAssistantOpen] = useState(false);
+
   return (
     <html suppressHydrationWarning lang="en">
       <head />
@@ -59,6 +47,15 @@ export default function RootLayout({
               </Link>
             </footer>
           </div>
+          
+          {/* AI 助手浮动按钮 */}
+          <FloatingButton onClick={() => setIsAssistantOpen(true)} />
+          
+          {/* AI 助手弹窗 */}
+          <PopupAssistant 
+            isOpen={isAssistantOpen} 
+            onClose={() => setIsAssistantOpen(false)} 
+          />
         </Providers>
       </body>
     </html>
