@@ -3,13 +3,15 @@
 import { useState, useEffect } from "react";
 import { Button } from "@heroui/button";
 import { Card, CardBody, CardHeader } from "@heroui/card";
-import { Textarea } from "@heroui/input";
 import { Spinner } from "@heroui/spinner";
 import { Modal, ModalContent, ModalHeader, ModalBody, ModalFooter } from "@heroui/modal";
+import { Tabs, Tab } from "@heroui/tabs";
 import { title } from "@/components/primitives";
 import { useAccount, useWriteContract, useWaitForTransactionReceipt, useReadContract } from 'wagmi';
 import { formatEther } from 'viem';
 import { AUDIT_CONTRACT_ADDRESS, AUDIT_CONTRACT_ABI } from '@/lib/contracts/audit-contract';
+import { InteractiveCodeEditor } from '@/components/interactive-code-editor';
+import { parseAuditResult, createDemoIssues, type CodeIssue } from '@/lib/audit-parser';
 
 export default function Home() {
   const [code, setCode] = useState("");
@@ -17,6 +19,8 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [codeHash, setCodeHash] = useState("");
+  const [codeIssues, setCodeIssues] = useState<CodeIssue[]>([]);
+  const [viewMode, setViewMode] = useState<'editor' | 'report'>('editor');
   
   const { address, isConnected } = useAccount();
   
@@ -90,6 +94,20 @@ export default function Home() {
       const auditResult = data.choices[0].message.content;
       console.log('📝 审计结果长度:', auditResult.length);
       setResult(auditResult);
+      
+      // 解析审计结果，提取代码问题
+      const issues = parseAuditResult(auditResult, code);
+      console.log('🔍 提取到的问题数量:', issues.length);
+      setCodeIssues(issues);
+      
+      // 如果没有提取到问题，尝试使用演示模式
+      if (issues.length === 0) {
+        const demoIssues = createDemoIssues(code);
+        if (demoIssues.length > 0) {
+          console.log('📌 使用演示模式，问题数量:', demoIssues.length);
+          setCodeIssues(demoIssues);
+        }
+      }
     } catch (error) {
       console.error('❌ 审计失败:', error);
       const errorMessage = error instanceof Error ? error.message : "未知错误";
@@ -148,54 +166,89 @@ export default function Home() {
         </h1>
       </div>
 
-      <div className="w-full max-w-7xl grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card className="w-full">
-          <CardHeader className="pb-3">
-            <h2 className="text-xl font-semibold">输入 Rust 代码</h2>
-          </CardHeader>
-          <CardBody className="gap-4">
-            <Textarea
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              placeholder="粘贴代码..."
-              minRows={20}
-              maxRows={30}
-              classNames={{
-                input: "font-mono text-sm",
-              }}
-            />
-            <Button
-              color="primary"
-              size="lg"
-              onClick={handleAudit}
-              isLoading={loading}
-              isDisabled={!isConnected}
-              className="w-full"
-            >
-              {loading ? "审计中..." : isConnected ? "🚀 开始审计" : "请先连接钱包"}
-            </Button>
-          </CardBody>
-        </Card>
+      {/* 视图切换 */}
+      <Tabs 
+        selectedKey={viewMode} 
+        onSelectionChange={(key) => setViewMode(key as 'editor' | 'report')}
+        size="lg"
+        color="primary"
+      >
+        <Tab key="editor" title="📝 交互式编辑器" />
+        <Tab key="report" title="📊 审计报告" />
+      </Tabs>
 
-        <Card className="w-full">
-          <CardHeader className="pb-3">
-            <h2 className="text-xl font-semibold">审计报告</h2>
-          </CardHeader>
-          <CardBody>
-            {loading ? (
-              <div className="flex flex-col items-center justify-center h-full gap-4">
-                <Spinner size="lg" />
-                <p className="text-default-500">正在分析代码...</p>
-              </div>
-            ) : (
-              <div className="prose prose-sm dark:prose-invert max-w-none">
-                <pre className="whitespace-pre-wrap font-sans text-sm">
-                  {result}
-                </pre>
-              </div>
-            )}
-          </CardBody>
-        </Card>
+      <div className="w-full max-w-7xl">
+        {viewMode === 'editor' ? (
+          // 交互式代码编辑器视图
+          <div className="flex flex-col gap-4">
+            <InteractiveCodeEditor
+              code={code}
+              onChange={setCode}
+              issues={codeIssues}
+            />
+            
+            <div className="flex justify-center">
+              <Button
+                color="primary"
+                size="lg"
+                onClick={handleAudit}
+                isLoading={loading}
+                isDisabled={!isConnected}
+                className="min-w-[200px]"
+              >
+                {loading ? "审计中..." : isConnected ? "🚀 开始审计" : "请先连接钱包"}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          // 传统报告视图
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card className="w-full">
+              <CardHeader className="pb-3">
+                <h2 className="text-xl font-semibold">输入 Rust 代码</h2>
+              </CardHeader>
+              <CardBody className="gap-4">
+                <textarea
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  placeholder="粘贴代码..."
+                  className="w-full min-h-[500px] p-3 font-mono text-sm bg-default-100 dark:bg-default-50 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-primary"
+                  spellCheck={false}
+                />
+                <Button
+                  color="primary"
+                  size="lg"
+                  onClick={handleAudit}
+                  isLoading={loading}
+                  isDisabled={!isConnected}
+                  className="w-full"
+                >
+                  {loading ? "审计中..." : isConnected ? "🚀 开始审计" : "请先连接钱包"}
+                </Button>
+              </CardBody>
+            </Card>
+
+            <Card className="w-full">
+              <CardHeader className="pb-3">
+                <h2 className="text-xl font-semibold">审计报告</h2>
+              </CardHeader>
+              <CardBody>
+                {loading ? (
+                  <div className="flex flex-col items-center justify-center h-full gap-4">
+                    <Spinner size="lg" />
+                    <p className="text-default-500">正在分析代码...</p>
+                  </div>
+                ) : (
+                  <div className="prose prose-sm dark:prose-invert max-w-none">
+                    <pre className="whitespace-pre-wrap font-sans text-sm">
+                      {result}
+                    </pre>
+                  </div>
+                )}
+              </CardBody>
+            </Card>
+          </div>
+        )}
       </div>
 
       {/* 付费确认弹窗 */}
