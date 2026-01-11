@@ -159,9 +159,9 @@ export function PopupAssistant({ isOpen, onClose }: PopupAssistantProps) {
           {showQuickActions && (
             <div className="space-y-2">
               <div className="grid grid-cols-1 gap-2">
-                {quickActions.map((action, index) => (
+                {quickActions.map((action) => (
                   <button
-                    key={index}
+                    key={action}
                     onClick={() => handleQuickAction(action)}
                     className="px-4 py-2.5 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-left"
                   >

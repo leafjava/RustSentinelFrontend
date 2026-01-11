@@ -1,0 +1,142 @@
+✅ RustSentinel 入场页面配置完成
+
+📁 新增文件：
+1. app/(no-nav)/main/page.tsx - 入场页面主文件
+2. 入场页面配置说明.md - 详细配置文档
+3. setup-landing-page.bat - 一键配置脚本
+4. 入场页面完成总结.txt - 本文件
+
+🚀 快速开始：
+
+方法 1：使用配置脚本（推荐）
+  cd coconut-RustSentinel/RustSentinelFrontend
+  setup-landing-page.bat
+
+方法 2：手动配置
+  1. npm install @splinetool/react-spline
+  2. 确保 public/scene.splinecode 存在
+  3. npm run dev
+  4. 访问 http://localhost:3000/main
+
+📝 页面说明：
+
+路由组：(no-nav) - 不使用 layout.tsx
+路径：/main
+跳转：点击场景中的按钮 → 跳转到 /（主应用）
+
+🎨 特性：
+
+✅ 全屏 3D Spline 场景
+✅ 无导航栏（独立页面）
+✅ 交互式点击热区
+✅ 键盘导航支持
+✅ 响应式设计
+✅ 无障碍访问
+
+🔧 自定义：
+
+点击热区位置：编辑 app/(no-nav)/main/page.tsx
+  top: "55%"  ← 根据 Spline 场景中的按钮位置调整
+  left: "50%"
+  width: "18vw"
+  height: "10vh"
+
+跳转目标：
+  router.push("/")  ← 修改为你想要的路径
+
+📊 文件结构：
+
+RustSentinelFrontend/
+├── app/
+│   ├── (no-nav)/              ← 路由组（不使用 layout）
+│   │   └── main/
+│   │       └── page.tsx       ← 入场页面
+│   ├── layout.tsx             ← 主应用 layout
+│   └── page.tsx               ← 主应用首页
+├── public/
+│   └── scene.splinecode       ← Spline 3D 场景
+├── 入场页面配置说明.md
+├── setup-landing-page.bat
+└── 入场页面完成总结.txt
+
+🎯 路由说明：
+
+/ → 主应用（有导航栏、footer、AI 助手）
+/main → 入场页面（纯 3D 场景，无任何 UI）
+
+💡 (no-nav) 路由组：
+
+作用：创建不使用父级 layout 的页面
+语法：使用括号 (no-nav) 包裹文件夹名
+效果：该组内的页面完全独立，不会渲染 Navbar、Footer 等
+
+🎬 Spline 场景：
+
+文件位置：public/scene.splinecode
+文件格式：Spline 导出的 .splinecode 文件
+获取方式：
+  1. 访问 https://spline.design/
+  2. 创建/编辑 3D 场景
+  3. File → Export → Code (React)
+  4. 下载并放置到 public 目录
+
+⚙️ 点击热区配置：
+
+透明按钮覆盖在 Spline 场景的按钮位置上
+需要根据你的 Spline 场景调整位置：
+
+  top: "55%",   ← 按钮的垂直位置
+  left: "50%",  ← 按钮的水平位置
+  width: "18vw",  ← 按钮的宽度
+  height: "10vh", ← 按钮的高度
+
+如何调整：
+  1. 在浏览器中打开 /main
+  2. 使用开发者工具查看按钮位置
+  3. 调整 top/left/width/height 值
+  4. 刷新页面测试
+
+📱 移动端：
+
+已支持：
+  - 响应式布局（vw/vh 单位）
+  - 触摸事件
+  - 自动缩放
+
+建议优化：
+  - 创建移动端专用场景
+  - 调整点击热区大小
+
+🐛 常见问题：
+
+Q: 页面显示了导航栏？
+A: 确保使用 (no-nav) 路由组，路径应该是 app/(no-nav)/main/page.tsx
+
+Q: 场景不显示？
+A: 检查 public/scene.splinecode 是否存在
+
+Q: 点击无响应？
+A: 调整透明按钮的位置和大小，确保覆盖在 Spline 场景的按钮上
+
+Q: 加载很慢？
+A: 压缩 scene.splinecode 文件或添加加载提示
+
+📚 相关文档：
+
+详细配置：入场页面配置说明.md
+Spline 官网：https://spline.design/
+参考实现：picwe/app/(no-nav)/main/page.tsx
+
+✨ 下一步：
+
+1. 运行 setup-landing-page.bat 安装依赖
+2. 确保 scene.splinecode 文件存在
+3. 启动开发服务器：npm run dev
+4. 访问 http://localhost:3000/main
+5. 根据 Spline 场景调整点击热区位置
+6. 测试点击跳转功能
+
+---
+配置完成时间：2026-01-11
+版本：v2.0.0（使用 no-nav 路由组）
+状态：✅ 已完成
