@@ -8,11 +8,19 @@ export const siteConfig = {
       label: "审计",
       href: "/",
     },
+    {
+      label: "历史记录",
+      href: "/history",
+    },
   ],
   navMenuItems: [
     {
       label: "审计",
       href: "/",
+    },
+    {
+      label: "历史记录",
+      href: "/history",
     },
   ],
   links: {
