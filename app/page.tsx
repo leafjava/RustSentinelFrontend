@@ -1,27 +1,56 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@heroui/button";
 import { Card, CardBody, CardHeader } from "@heroui/card";
 import { Textarea } from "@heroui/input";
 import { Spinner } from "@heroui/spinner";
+import { Modal, ModalContent, ModalHeader, ModalBody, ModalFooter } from "@heroui/modal";
 import { title } from "@/components/primitives";
+import { useAccount, useWriteContract, useWaitForTransactionReceipt, useReadContract } from 'wagmi';
+import { formatEther } from 'viem';
+import { AUDIT_CONTRACT_ADDRESS, AUDIT_CONTRACT_ABI } from '@/lib/contracts/audit-contract';
 
 export default function Home() {
   const [code, setCode] = useState("");
   const [result, setResult] = useState("等待审计...");
   const [loading, setLoading] = useState(false);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [codeHash, setCodeHash] = useState("");
+  
+  const { address, isConnected } = useAccount();
+  
+  // 读取审计费用
+  const { data: auditFee } = useReadContract({
+    address: AUDIT_CONTRACT_ADDRESS,
+    abi: AUDIT_CONTRACT_ABI,
+    functionName: 'auditFee',
+  });
 
-  const handleAudit = async () => {
-    if (!code || code.trim() === "") {
-      setResult("⚠️ 请先粘贴代码！");
-      return;
+  // 写入合约
+  const { writeContract, data: hash, isPending: isPaymentPending } = useWriteContract();
+  
+  // 等待交易确认
+  const { isLoading: isConfirming, isSuccess: isPaymentSuccess } = useWaitForTransactionReceipt({
+    hash,
+  });
+
+  // 支付成功后自动开始审计
+  useEffect(() => {
+    if (isPaymentSuccess && code && !loading) {
+      performAudit();
     }
+  }, [isPaymentSuccess]);
 
+  const performAudit = async () => {
+    setShowPaymentModal(false);
     setLoading(true);
-    setResult("正在审计中...");
+    setResult("✅ 支付成功！正在审计中...");
+
+    console.log('🚀 开始审计，代码长度:', code.length);
 
     try {
+      console.log('📡 发送请求到后端...');
       const response = await fetch("http://localhost:8000/v1/chat/completions", {
         method: "POST",
         headers: {
@@ -43,18 +72,71 @@ export default function Home() {
         }),
       });
 
+      console.log('📥 收到响应，状态:', response.status);
+
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
 
+      console.log('📦 解析 JSON...');
       const data = await response.json();
+      console.log('✅ 数据解析成功:', data);
+
+      if (!data.choices || !data.choices[0] || !data.choices[0].message) {
+        console.error('❌ 响应格式错误:', data);
+        throw new Error('响应格式错误：缺少 choices 或 message');
+      }
+
       const auditResult = data.choices[0].message.content;
+      console.log('📝 审计结果长度:', auditResult.length);
       setResult(auditResult);
     } catch (error) {
-      setResult(`❌ 错误: ${error instanceof Error ? error.message : "未知错误"}`);
-      console.error("审计失败:", error);
+      console.error('❌ 审计失败:', error);
+      const errorMessage = error instanceof Error ? error.message : "未知错误";
+      setResult(`❌ 错误: ${errorMessage}\n\n请检查：\n1. 后端服务是否正常运行\n2. 浏览器控制台是否有 CORS 错误\n3. 后端返回的数据格式是否正确`);
     } finally {
       setLoading(false);
+      console.log('🏁 审计流程结束');
+    }
+  };
+
+  const handleAudit = async () => {
+    if (!code || code.trim() === "") {
+      setResult("⚠️ 请先粘贴代码！");
+      return;
+    }
+
+    // 检查钱包连接
+    if (!isConnected) {
+      setResult("⚠️ 请先连接钱包！");
+      return;
+    }
+
+    // 显示付费弹窗
+    setShowPaymentModal(true);
+  };
+
+  const handlePayment = async () => {
+    if (!auditFee) {
+      alert('无法获取审计费用');
+      return;
+    }
+
+    // 生成代码哈希
+    const hash = `0x${Date.now().toString(16)}`;
+    setCodeHash(hash);
+
+    try {
+      writeContract({
+        address: AUDIT_CONTRACT_ADDRESS,
+        abi: AUDIT_CONTRACT_ABI,
+        functionName: 'startAudit',
+        args: [hash],
+        value: auditFee,
+      });
+    } catch (err) {
+      console.error('支付失败:', err);
+      setResult(`❌ 支付失败: ${err instanceof Error ? err.message : "未知错误"}`);
     }
   };
 
@@ -87,9 +169,10 @@ export default function Home() {
               size="lg"
               onClick={handleAudit}
               isLoading={loading}
+              isDisabled={!isConnected}
               className="w-full"
             >
-              {loading ? "审计中..." : "🚀 开始审计"}
+              {loading ? "审计中..." : isConnected ? "🚀 开始审计" : "请先连接钱包"}
             </Button>
           </CardBody>
         </Card>
@@ -114,6 +197,77 @@ export default function Home() {
           </CardBody>
         </Card>
       </div>
+
+      {/* 付费确认弹窗 */}
+      <Modal 
+        isOpen={showPaymentModal} 
+        onClose={() => setShowPaymentModal(false)}
+        size="lg"
+      >
+        <ModalContent>
+          <ModalHeader className="flex flex-col gap-1">
+            💰 支付审计费用
+          </ModalHeader>
+          <ModalBody>
+            <div className="flex flex-col gap-4">
+              <div className="p-4 bg-warning-50 rounded-lg">
+                <p className="text-sm text-warning-700">
+                  ⚠️ 开始审计前需要支付小额费用
+                </p>
+              </div>
+
+              <div className="flex justify-between items-center p-4 bg-default-100 rounded-lg">
+                <span className="text-sm font-semibold">审计费用</span>
+                <span className="text-lg font-bold text-primary">
+                  {auditFee ? formatEther(auditFee) : '...'} ETH
+                </span>
+              </div>
+
+              <div className="flex flex-col gap-2 text-sm text-default-500">
+                <p>✅ 支付后立即开始审计</p>
+                <p>✅ 审计记录永久保存在区块链</p>
+                <p>✅ 可在审计历史中查看</p>
+              </div>
+
+              {isPaymentPending && (
+                <div className="p-3 bg-primary-50 rounded-lg text-sm text-primary-700">
+                  ⏳ 等待 MetaMask 确认...
+                </div>
+              )}
+
+              {isConfirming && (
+                <div className="p-3 bg-primary-50 rounded-lg text-sm text-primary-700">
+                  ⏳ 交易确认中，请稍候...
+                </div>
+              )}
+
+              {isPaymentSuccess && (
+                <div className="p-3 bg-success-50 rounded-lg text-sm text-success-700">
+                  ✅ 支付成功！正在启动审计...
+                </div>
+              )}
+            </div>
+          </ModalBody>
+          <ModalFooter>
+            <Button 
+              color="danger" 
+              variant="light" 
+              onPress={() => setShowPaymentModal(false)}
+              isDisabled={isPaymentPending || isConfirming}
+            >
+              取消
+            </Button>
+            <Button 
+              color="primary" 
+              onPress={handlePayment}
+              isLoading={isPaymentPending || isConfirming}
+              isDisabled={!auditFee}
+            >
+              {isPaymentPending ? '等待确认...' : isConfirming ? '确认中...' : '确认支付'}
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
     </section>
   );
 }
